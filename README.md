@@ -4,7 +4,7 @@
 ![GitHub repo size](https://img.shields.io/github/repo-size/elias-asd8/dots?color=green&style=flat-square)
 ![Shell Script](https://img.shields.io/badge/Language-Bash-4EAA25?style=flat-square&logo=gnu-bash&logoColor=white)
 
-A lightweight, automated, and highly defensive Bash script to manage, version-control, and backup your `~/.config` directory. Built for **Arch Linux / Omarchy** users who want zero-friction backups.
+A lightweight, automated, and highly defensive Bash script to manage, version-control, and backup your `~/.config` directory. Built for users who want zero-friction backups.
 
 ## Features:
 - **auto whitelisting:** auto detects new configs and adds them to .gitignore with no manual editing 
