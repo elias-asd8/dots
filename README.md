@@ -14,9 +14,12 @@ A lightweight, automated, and highly defensive Bash script to manage, version-co
 
 ## installation
 tldr: clone and move the program to a directory in ur PATH 
-PRs are highly accepted!!!
-
+```bash
+git clone https://github.com/elias-asd8/dots
+cd dots
+sudo mv dots /usr/local/bin
 ```
+PRs are highly accepted!!!
 
 
 
