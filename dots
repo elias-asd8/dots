@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# dots — save ~/.config to GitHub
+# Installed as /usr/local/bin/dots (or ~/.local/bin/dots)
+set -uo pipefail
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+REPO="$CFG"
+
+# Top-level things that must NEVER be auto-tracked.
+DENY_RE='^(google-chrome|google-chrome-beta|google-chrome-unstable|chromium|microsoft-edge|microsoft-edge-dev|BraveSoftware|zen|superwhisper|pulse|wireplumber|ibus|dconf|fontconfig|procps|htop|systemd|gh|AGENTS\.md)$'
+
+die() { printf 'dots: %s\n' "$*" >&2; exit 1; }
+
+[ -d "$REPO/.git" ] || die "no git repo in $REPO"
+cd "$REPO" || die "cannot enter $REPO"
+
+# Add "!/name" for any new top-level entry that isn't on the deny list.
+auto_whitelist() {
+  local entry name
+  while IFS= read -r -d '' entry; do
+    name=${entry#./}
+    case "$name" in .git|.gitignore) continue ;; esac
+    [[ $name =~ $DENY_RE ]] && continue
+    # Respect an explicit `dots ignore` (and any deny line) already in .gitignore.
+    grep -qxF "/$name" .gitignore 2>/dev/null && continue
+    grep -qxF "/$name/" .gitignore 2>/dev/null && continue
+    # Skip empty dirs; they'll be picked up once they have files.
+    if [ -d "$name" ] && [ -z "$(find "$name" -type f -print -quit 2>/dev/null)" ]; then continue; fi
+    grep -qxF "!/$name" .gitignore 2>/dev/null && continue
+    printf '!/%s\n' "$name" >> .gitignore
+    printf '  + now tracking new: %s\n' "$name"
+  done < <(find . -mindepth 1 -maxdepth 1 -print0)
+  return 0
+}
+
+cmd_update() {
+  command -v git >/dev/null || die "git is not installed"
+  auto_whitelist
+  git add -A
+  if git diff --cached --quiet; then
+    echo "nothing new — already up to date ✅"
+    return 0
+  fi
+  local changed err
+  changed=$(git diff --cached --name-only | cut -d/ -f1 | sort -u | paste -sd, - | sed 's/,/, /g')
+  git commit -q -m "dots update $(date '+%Y-%m-%d %H:%M') — ${changed:-misc}"
+  echo "committed: ${changed:-misc}"
+
+  if git remote get-url origin >/dev/null 2>&1; then
+    err=$(mktemp)
+    if git push -q 2>"$err"; then
+      echo "pushed to $(git remote get-url origin) 🚀"
+    else
+      echo "⚠️  saved locally, but push failed:"
+      sed 's/^/   /' "$err"
+      rm -f "$err"
+      echo "   likely fix: gh auth login"
+      return 1
+    fi
+    rm -f "$err"
+  else
+    echo "no remote set — add one with: git remote add origin <url>"
+  fi
+}
+
+cmd_status() {
+  git status -sb
+  echo
+  git --no-pager log --oneline -5
+}
+
+cmd_log() { git --no-pager log --oneline -15; }
+
+cmd_ignore() {
+  [ $# -ge 1 ] || die "usage: dots ignore <name>"
+  local n="$1"
+  grep -vxF "!/$n" .gitignore > .gitignore.tmp && mv .gitignore.tmp .gitignore
+  grep -qxF "/$n/" .gitignore || printf '/%s/\n' "$n" >> .gitignore
+  git rm -r --cached --quiet -- "$n" 2>/dev/null || true
+  echo "ignored + untracked: $n"
+}
+
+usage() {
+  cat <<'EOF'
+dots — keep ~/.config on GitHub
+
+  dots update          save everything new, commit, push
+  dots status          what's changed + last 5 commits
+  dots log             recent commits
+  dots ignore <name>   untrack a dir and ignore it forever
+  dots help            this message
+EOF
+}
+
+case "${1:-help}" in
+  update|up|save)  cmd_update ;;
+  status|st)       cmd_status ;;
+  log)             cmd_log ;;
+  ignore)          shift; cmd_ignore "$@" ;;
+  help|-h|--help)  usage ;;
+  *)               usage; exit 1 ;;
+esac
